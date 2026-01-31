@@ -63,9 +63,34 @@ def validate_source_dir(path_str):
         sys.exit(1)
     if not resolved.is_dir():
         logger.error("Source path is not a directory: %s", resolved )
+        sys.exit(1)
     if not os.access(resolved, os.R_OK):
         logger.error("No read permission on source directory: %s", resolved)
+        sys.exit(1)
     if resolved in DANGEROUS_PATHS:
         logger.error("Dangerous source path blocked: %s", resolved)
+        sys.exit(1)
     logger.info("Source directory validated: %s", resolved)
     return resolved
+
+
+def validate_backup_dir(path_str):
+    logger.info("Validating backup directory: %s", path_str)
+    path = Path(path_str).expanduser()
+    resolved = path.resolve(strict=False)
+    if resolved in DANGEROUS_PATHS:
+        logger.error("Dangerous backup directory blocked: %s" , resolved)
+        sys.exit(1)
+    if resolved.exists() and not resolved.is_dir():
+        logger.error("Backup path exitst but is not a directory: %s", resolved )
+        sys.exit(1)
+    parent = resolved.parent
+    if not parent.exists():
+        logger.error("Parent directory does not exists: %s", resolved)
+        sys.exit(1)
+    if not os.access(parent, os.W_OK):
+        logger.error("No Write permission on backup parent directory: %s", parent)
+        sys.exit(1)
+    
+    logger.info("Backup directory validated: %s", resolved)
+    return resolved 
