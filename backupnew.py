@@ -1,10 +1,32 @@
 import logging
 import os
 from pathlib import *
+import sys
 
 
+# phase 1 Configuration Loader
+
+def get_env(name, required=True, default= None):
+    value = os.getenv(name, default)
+    if required and not value:
+        logger.error("Missing required environment variable: %s", name)
+        sys.exit(1)
+        return value
+    
+def parse_bool(value):
+    return str(value).lower() in ("1", "true", "yes", "on")
 
 
+def load_config():
+    logger.info("Loading environment configuration")
+    config = {}
+    config["SOURCE_DIRS"] = [d.strip() for d in get_env("SOURCE_DIRS").split(",") if d.strip()]
+    config["BACKUP_DIR"] = get_env("BACKUP_DIR")
+    config["RETENTION_DAYS"] = int(get_env("RETENTION_DAYS", default="7"))
+    config["DRY_RUN"] = parse_bool(get_env("DRY_RUN", default="true"))
+    config["COMPRESS"] = parse_bool(get_env("COMPRESS", default="true"))
+    config["RESTORE_MODE"] = parse_bool(get_env("RESTORE_MODE", default="false"))
+    return config
 
 #logging Configration
 log_level = os.getenv("LOG_LEVEL","INFO").upper()
