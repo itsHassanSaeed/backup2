@@ -29,6 +29,7 @@ def load_config():
     return config
 
 #logging Configration
+
 log_level = os.getenv("LOG_LEVEL","INFO").upper()
 SCRIPT_ROOT = os.getenv("SCRIPT_LOG_PATH","/mnt/s/cyberScripts/backup2")
 
@@ -47,3 +48,24 @@ logger.addHandler(file_handler)
 
 logger.propagate = False
 logger.info("Logging initialized. All messages will be saved in %s", log_file)
+
+# validation and safety Gates
+
+DANGEROUS_PATHS = {Path(p) for p in ("/", "/etc", "/bin", "/sbin", "/lib", "/lib64", "/proc", "/sys", "/dev")}
+
+def validate_source_dir(path_str):
+    logger.info("Validating source directory: %s", path_str)
+    path = Path(path_str).expanduser()
+    try:
+        resolved = path.resolve(strict=True)
+    except FileNotFoundError:
+        logger.error("Source path does not exist: %s" , path)
+        sys.exit(1)
+    if not resolved.is_dir():
+        logger.error("Source path is not a directory: %s", resolved )
+    if not os.access(resolved, os.R_OK):
+        logger.error("No read permission on source directory: %s", resolved)
+    if resolved in DANGEROUS_PATHS:
+        logger.error("Dangerous source path blocked: %s", resolved)
+    logger.info("Source directory validated: %s", resolved)
+    return resolved
