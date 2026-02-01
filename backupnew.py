@@ -1,7 +1,10 @@
 import logging
 import os
 from pathlib import *
+import shutil
 import sys
+from datetime import datetime
+import time
 
 
 # phase 1 Configuration Loader
@@ -130,3 +133,54 @@ def Traversal_Dir(source_root):
             logger.warning("[SKIP] Permission denied: %s", current_path )
     traverse(source_root)
     return metadata_list
+
+def create_backup_root(config):
+    timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+    backup_root = Path(config["BACKUP_DIR"]) / "backups" / timestamp
+
+    logger.info("Creating backup root: %s", backup_root)
+
+    if config["DRY_RUN"]:
+        logger.info("[DRY-RUN] Would create backup directory")
+    else:
+        backup_root.mkdir(parents=True, exist_ok=False)
+
+    return backup_root
+
+
+def backup_files(files, backup_root, config):
+    logger.info("Phase 4 — Backup Creation Started")
+
+    for src in files:
+        try:
+            file_path = src["path"]                # Path object
+            source_root = src["source_root"]       # Path object
+
+            relative_path = file_path.relative_to(source_root)
+            dest = backup_root / relative_path
+
+            logger.info("Preparing to back up: %s → %s", file_path, dest)
+
+            if dest.exists():
+                logger.warning("[SKIP] Destination already exists: %s", dest)
+                continue
+
+            if config["DRY_RUN"]:
+                logger.info("[DRY-RUN] Would copy file")
+                continue
+
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(file_path, dest)
+
+            logger.info("[ACTION] Backed up file successfully")
+
+        except PermissionError:
+            logger.warning("[SKIP] Permission denied: %s", src["path"])
+
+        except FileNotFoundError:
+            logger.warning("[SKIP] File disappeared during backup: %s", src["path"])
+
+        except Exception as e:
+            logger.error("[ERROR] Failed to back up %s: %s", src, e)
+
+    logger.info("Phase 4 complete — backup run finished")
