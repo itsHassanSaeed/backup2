@@ -94,3 +94,39 @@ def validate_backup_dir(path_str):
     
     logger.info("Backup directory validated: %s", resolved)
     return resolved 
+
+def Traversal_Dir(source_root):
+    metadata_list = []
+    def traverse(current_path: Path):
+        try:
+            for entry in current_path.iterdir():
+                resolved_entry = entry.resolve()
+
+                if resolved_entry in DANGEROUS_PATHS:
+                    logger.warning("[SKIP] Dangerous path skipped: %s", resolved_entry)
+                    continue
+
+                if not os.access(resolved_entry, os.R_OK):
+                    logger.warning("[SKIP] Cannot read: %s",resolved_entry)
+                    continue
+                if resolved_entry.is_dir():
+                    logger.info("[DIR] %s, resolved_entry")
+                    traverse(resolved_entry)
+                elif resolved_entry.is_file():
+                    stat = resolved_entry.stat()
+                    file_info = {
+                        "path": resolved_entry,
+                        "size": stat.st_size,
+                        "mtime": stat.st_mtime,
+                        "source_root": source_root
+                    }
+                    metadata_list.appand(file_info)
+                    logger.info("[FILE] %s (size=%d bytes)", resolved_entry, stat.st_size)
+                elif resolved_entry.is_symlink():
+                    logger.info("[SYMLINK] %s -> %s", resolved_entry, os.readlink(resolved_entry))
+                else:
+                    logger.info("[OTHER] %s", resolved_entry)
+        except PermissionError:
+            logger.warning("[SKIP] Permission denied: %s", current_path )
+    traverse(source_root)
+    return metadata_list
