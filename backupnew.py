@@ -184,3 +184,35 @@ def backup_files(files, backup_root, config):
             logger.error("[ERROR] Failed to back up %s: %s", src, e)
 
     logger.info("Phase 4 complete — backup run finished")
+def compression(backup_root, config):
+    logger.info("Phase 5, compression is starting")
+    if not config["COMPRESS"]:
+        logger.info(" Compression is disabled")
+        return
+    archive_path = backup_root.with_suffix(".tar.gz")
+    logger.info("backup directory to compress: %s", backup_root)
+    logger.info("Target archive: %s", archive_path)
+    
+    if config["DRY_RUN"]:
+        logger.info("[DRY-RUN] Would create compressed archive")
+        logger.info("[DRY-RUN] Would NOT delete original backup directory")
+        return
+    try:
+        shutil.make_archive(
+            base_name=str(backup_root),
+            format = "gztar",
+            root_dir=backup_root.parent,
+            base_dir=backup_root.name
+        )
+        logger.info("Compression completed successfully")
+
+        if not archive_path.exists():
+            logger.error("Archive not found after compression")
+            return
+        logger.info("archive verified on disk")
+        shutil.rmtree(backup_root)
+        logger.info("Original backup directory removed after compression")
+
+    except Exception as e:
+        logger.error("Compression failed: %s", e)
+        logger.warning("Original backup directory preserved")
