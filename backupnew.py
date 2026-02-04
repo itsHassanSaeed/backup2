@@ -216,3 +216,57 @@ def compression(backup_root, config):
     except Exception as e:
         logger.error("Compression failed: %s", e)
         logger.warning("Original backup directory preserved")
+
+def Restore_backup(backup_root,config):
+    if not config["RESTORE_MODE"]:
+        logger.info("Restoring mode is off")
+        return
+    
+
+    logger.info("[INFO] Phase 6 — Restore started")
+    logger.info("[INFO] Backup root to restore: %s", backup_root)
+
+    if config["DRY_RUN"]:
+        logger.info("[DRY-RUN] Restore simulation mode — no files will be overwritten")
+    
+    archive_path = backup_root.with_suffix(".tar.gz")
+    if archive_path.exists():
+        logger.info("[INFO] Compressed backup detected: %s", archive_path)
+
+        if config["DRY_RUN"]:
+            logger.info("[DRY-RUN] Would extract archive to: %s", backup_root)
+            return
+        
+        try:
+            import tarfile
+            with tarfile.open(archive_path , "r:gz") as tar:
+                for member in tar.getmembers():
+                    dest_path = Path(member.name)
+                    if dest_path.exists():
+                        logger.warning("Destination exists, not overwriting: %s", dest_path)
+                        continue
+                tar.extractall(path = backup_root.parent)
+            logger.info("Archive retored successfully")
+        except Exception as e:
+            logger.error("Failed to retore archive: %s" , e)
+            return
+            
+        else:
+            # Restore from uncompressed directory
+            for root, dirs, files in os.walk(backup_root):
+                for f in files:
+                    src_file = Path(root) / f
+                    # Compute relative path from backup_root
+                    rel_path = src_file.relative_to(backup_root)
+                    dest_file = Path("/") / rel_path  # restore to root relative path
+                    if dest_file.exists():
+                        logger.warning("[SKIP] Destination exists, not overwriting: %s", dest_file)
+                        continue
+                    logger.info("[INFO] Restoring %s → %s", src_file, dest_file)
+                    if config["DRY_RUN"]:
+                        logger.info("[DRY-RUN] Would copy file")
+                        continue
+                    dest_file.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(src_file, dest_file)
+
+            logger.info("[ACTION] Restore from directory completed")
