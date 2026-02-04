@@ -339,3 +339,78 @@ def release_lock(lock_path):
         os.unlink(lock_path)
     except FileNotFoundError:
         pass
+
+def main():
+
+    logger.info("========== Backup Automation Started ==========")
+    lock_path = None   # ← MUST exist before try
+    try:
+        
+
+
+        # Phase 1 — Configuration
+        logger.info("Phase 1 — Loading configuration")
+        config = load_config()
+
+        # Acquire global lock (BEFORE doing anything dangerous)
+        lock_path = Path(config["BACKUP_DIR"]) / ".backup.lock"
+        logger.info("Acquiring lock: %s", lock_path)
+
+        if not acquire_lock(lock_path):
+            sys.exit(1)
+
+
+
+        # Phase 2 — Validation & Safety
+        validated_sources = [validate_source_dir(src) for src in config["SOURCE_DIRS"]]
+        backup_dir = validate_backup_dir(config["BACKUP_DIR"])
+
+        for src in validated_sources:
+            if backup_dir.is_relative_to(src):
+                logger.error("[FATAL] Backup directory is inside source: %s", backup_dir)
+                sys.exit(1)
+
+        # Phase 3 — Traversal (Read-only)
+        all_files_metadata = []
+        for src in validated_sources:
+            logger.info("Traversing source directory: %s", src)
+            metadata = Traversal_Dir(src)
+            logger.info("Discovered %d files in %s", len(metadata), src)
+            all_files_metadata.extend(metadata)
+
+        logger.info("Phase 3 complete — traversal done, metadata collected")
+
+        # Phase 4 — Backup Creation
+        logger.info("Phase 4 — Backup creation")
+        backup_root = create_backup_root(config)
+        backup_files(all_files_metadata, backup_root, config)
+
+        # Phase 5 — Compression & Integrity
+        logger.info("Phase 5 — Compression & integrity")
+        compression(backup_root, config)
+
+         # Phase 6 — Restore Logic
+        logger.info("Phase 6 — Restore Logic")
+        Restore_backup(backup_root, config)
+
+        # Phase 7 — Retention_Cleanup Logic
+        logger.info("Phase 7 — Retention_Cleanup Logic")
+        retention_cleanup(config)
+
+        logger.info("========== Backup Automation Completed ==========")
+
+
+    except KeyboardInterrupt:
+        logger.warning("Backup interrupted by user")
+
+    except Exception as e:
+        logger.exception("Fatal error occurred: %s", e)
+
+    finally:
+        # ALWAYS release lock
+        if lock_path:
+            logger.info("Releasing lock: %s", lock_path)
+            release_lock(lock_path)
+
+if __name__ == "__main__":
+    main()
