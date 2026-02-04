@@ -320,3 +320,22 @@ def retention_cleanup(config):
             logger.error("[ERROR] Failed to process retention for %s: %s", item, e)
 
     logger.info("Phase 7 complete — retention cleanup finished")
+#Atomic func that creates file which contain PID of the running process. It prevents 2 backups at the same time
+def acquire_lock(lock_path):
+    try:
+        # Ensure parent directory exists (non-destructive)
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        os.write(fd, str(os.getpid()).encode())
+        os.close(fd)
+        return True
+    except FileExistsError:
+        logger.error("[FATAL] Backup already running (lock exists)")
+        return False
+
+
+def release_lock(lock_path):
+    try:
+        os.unlink(lock_path)
+    except FileNotFoundError:
+        pass
