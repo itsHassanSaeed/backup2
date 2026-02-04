@@ -270,3 +270,53 @@ def Restore_backup(backup_root,config):
                     shutil.copy2(src_file, dest_file)
 
             logger.info("[ACTION] Restore from directory completed")
+
+
+def retention_cleanup(config):
+    logger.info("Phase 7 — Retention & Cleanup Started")
+
+    retention_days = config["RETENTION_DAYS"]
+    backup_base = Path(config["BACKUP_DIR"]) / "backups"
+    now = time.time()
+
+    if not backup_base.exists():
+        logger.warning("[SKIP] Backup base directory does not exist: %s", backup_base)
+        return
+
+    for item in backup_base.iterdir():
+        try:
+            # Only handle backups we created
+            if config["COMPRESS"]:
+                if not item.name.endswith(".tar.gz"):
+                    logger.debug("[SKIP] Not a backup archive: %s", item)
+                    continue
+            else:
+                if not item.is_dir():
+                    logger.debug("[SKIP] Not a backup directory: %s", item)
+                    continue
+
+            age_days = (now - item.stat().st_mtime) / 86400
+
+            if age_days <= retention_days:
+                logger.info("[KEEP] Backup within retention: %s (%.1f days old)", item, age_days)
+                continue
+
+            logger.info("[CLEANUP] Backup expired: %s (%.1f days old)", item, age_days)
+
+            if config["DRY_RUN"]:
+                logger.info("[DRY-RUN] Would delete: %s", item)
+                continue
+
+            else:
+
+                if item.is_dir():
+                    shutil.rmtree(item)
+                else:
+                    item.unlink()
+
+            logger.info("[ACTION] Deleted expired backup: %s", item)
+
+        except Exception as e:
+            logger.error("[ERROR] Failed to process retention for %s: %s", item, e)
+
+    logger.info("Phase 7 complete — retention cleanup finished")
