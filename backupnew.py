@@ -7,18 +7,27 @@ from datetime import datetime
 import time
 
 
+def mybanner():
+    print("#################################################### \n")
+    print("#                                                  #\n")
+    print("#                  itsHassan                       #\n")
+    print("#        Backup & Recovery Automation Script       #\n")
+    print("#                                                  #\n")
+    print("#################################################### \n")
+
+
+
 # phase 1 Configuration Loader
 
-def get_env(name, required=True, default= None):
+def get_env(name, required=True, default=None):
     value = os.getenv(name, default)
     if required and not value:
         logger.error("Missing required environment variable: %s", name)
         sys.exit(1)
-        return value
-    
+    return value
+
 def parse_bool(value):
     return str(value).lower() in ("1", "true", "yes", "on")
-
 
 def load_config():
     logger.info("Loading environment configuration")
@@ -30,6 +39,7 @@ def load_config():
     config["COMPRESS"] = parse_bool(get_env("COMPRESS", default="true"))
     config["RESTORE_MODE"] = parse_bool(get_env("RESTORE_MODE", default="false"))
     return config
+
 
 #logging Configration
 
@@ -43,7 +53,7 @@ log_file = logs_path/ "backup.log"
 
 logger = logging.getLogger(__name__)
 logger.setLevel(log_level)
-formatter = logging.formatter("%(asctime)s [%(levelname)s] [pid=%(process)d] %(message)s")
+formatter = logging.Formatter("%(asctime)s [%(levelname)s] [pid=%(process)d] %(message)s")
 
 file_handler = logging.FileHandler(log_file)
 file_handler.setFormatter(formatter)
@@ -123,7 +133,7 @@ def Traversal_Dir(source_root):
                         "mtime": stat.st_mtime,
                         "source_root": source_root
                     }
-                    metadata_list.appand(file_info)
+                    metadata_list.append(file_info)
                     logger.info("[FILE] %s (size=%d bytes)", resolved_entry, stat.st_size)
                 elif resolved_entry.is_symlink():
                     logger.info("[SYMLINK] %s -> %s", resolved_entry, os.readlink(resolved_entry))
@@ -413,4 +423,5 @@ def main():
             release_lock(lock_path)
 
 if __name__ == "__main__":
+    mybanner()
     main()
